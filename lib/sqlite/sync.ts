@@ -1,4 +1,4 @@
-import { IPayload } from '@/types'
+import { IPayload, StorageBucket } from '@/types'
 import { decode } from 'base64-arraybuffer'
 import { and, eq, isNull, lt } from 'drizzle-orm'
 import * as FileSystem from 'expo-file-system/legacy'
@@ -35,7 +35,7 @@ export const sync = async () => {
       console.log('photo_uri in payload:', payload.photo_uri)
 
       if (payload.photo_uri) {
-        const publicUrl = await handleImageSelected(payload.photo_uri)
+        const publicUrl = await handleImageSelected(payload.photo_uri, 'entries', 'entry')
         payload.photo_url = publicUrl
       }
 
@@ -66,20 +66,20 @@ export const sync = async () => {
   }
 }
 
-const handleImageSelected = async (uri: string) => {
+export const handleImageSelected = async (uri: string, bucket: StorageBucket, prefix: string) => {
   const { data: { session } } = await supabase.auth.getSession()
   console.log('session in upload:', session?.user.id)
   const base64 = await FileSystem.readAsStringAsync(uri, {
     encoding: FileSystem.EncodingType.Base64
   })
-  const filename = `entry_${uuid.v4()}`
+  const filename = `${session?.user.id}/${prefix}_${uuid.v4()}`
   console.log('base64 length:', base64.length)
-  const { error } = await supabase.storage.from('entries').upload(filename, decode(base64), { upsert: true, contentType: 'image/jpeg' })
+  const { error } = await supabase.storage.from(bucket).upload(filename, decode(base64), { upsert: true, contentType: 'image/jpeg' })
   console.log('upload error:', error)
   console.log('uploading to storage', filename, error)
   if (error) throw error
 
-  const { data: { publicUrl } } = supabase.storage.from('entries').getPublicUrl(filename)
+  const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(filename)
 
   return publicUrl
 }

@@ -21,3 +21,5 @@ export interface ISyncQueue {
   synced_at: string | null,
   created_at: string,
 }
+
+export type StorageBucket = 'entries' | 'avatars'
